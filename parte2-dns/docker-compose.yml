@@ -1,0 +1,58 @@
+services:
+
+  dns_server:
+    image: ubuntu/bind9:latest
+    container_name: dns_server
+    hostname: dns_server
+    volumes:
+      - ./config/authoritative/named.conf:/etc/bind/named.conf
+      - ./config/authoritative/db.lab.local:/etc/bind/db.lab.local
+    networks:
+      dns_net:
+        ipv4_address: 172.40.0.30
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    tty: true
+
+  dns_resolver:
+    image: ubuntu/bind9:latest
+    container_name: dns_resolver
+    hostname: dns_resolver
+    volumes:
+      - ./config/resolver/named.conf:/etc/bind/named.conf
+    networks:
+      dns_net:
+        ipv4_address: 172.40.0.20
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    tty: true
+
+  client:
+    image: python:3.11-slim
+    container_name: client
+    hostname: client
+    command: >
+      bash -c "
+        apt-get update && apt-get install -y iproute2 iputils-ping dnsutils tcpdump &&
+        pip install scapy &&
+        echo 'Client ready' &&
+        tail -f /dev/null
+      "
+    networks:
+      dns_net:
+        ipv4_address: 172.40.0.10
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    tty: true
+    stdin_open: true
+
+networks:
+  dns_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.40.0.0/24
+          gateway: 172.40.0.254

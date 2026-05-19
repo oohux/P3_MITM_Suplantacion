@@ -1,0 +1,13 @@
+$TTL    604800
+@       IN      SOA     ns.lab.local. admin.lab.local. (
+                              2         ; Serial
+                         604800         ; Refresh
+                          86400         ; Retry
+                        2419200         ; Expire
+                         604800 )       ; Negative Cache TTL
+
+@       IN      NS      ns.lab.local.
+ns      IN      A       172.40.0.30
+www     IN      A       172.40.0.100
+mail    IN      A       172.40.0.101
+ftp     IN      A       172.40.0.102

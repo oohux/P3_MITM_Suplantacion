@@ -1,0 +1,98 @@
+# ═══════════════════════════════════════════════════════════════
+# Práctica 3 — Parte 1: Escenario ARP Spoofing / MITM
+# ═══════════════════════════════════════════════════════════════
+
+services:
+
+  victim:
+    image: python:3.11-slim
+    container_name: victim
+    hostname: victim
+    command: >
+      bash -c "
+        apt-get update && apt-get install -y iproute2 iputils-ping net-tools curl tcpdump &&
+        pip install scapy &&
+        ip route del default 2>/dev/null;
+        ip route add default via 172.20.0.1 &&
+        echo 'Victim ready' &&
+        tail -f /dev/null
+      "
+    networks:
+      lan_interna:
+        ipv4_address: 172.20.0.10
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    tty: true
+    stdin_open: true
+
+  router:
+    image: alpine:3.19
+    container_name: router
+    hostname: router
+    command: >
+      sh -c "
+        apk add --no-cache iproute2 iptables tcpdump &&
+        iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE &&
+        echo 'Router ready' &&
+        tail -f /dev/null
+      "
+    networks:
+      lan_interna:
+        ipv4_address: 172.20.0.1
+      lan_externa:
+        ipv4_address: 172.30.0.1
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      - net.ipv4.ip_forward=1
+    tty: true
+
+  webserver:
+    image: nginx:alpine
+    container_name: webserver
+    hostname: webserver
+    networks:
+      lan_externa:
+        ipv4_address: 172.30.0.10
+    tty: true
+
+  attacker:
+    image: bettercap/bettercap
+    container_name: attacker
+    hostname: attacker
+    entrypoint: /bin/sh
+    command: >
+      -c "
+        apk add --no-cache iproute2 &&
+        ip route del default 2>/dev/null;
+        ip route add default via 172.20.0.1 &&
+        echo 'Attacker ready' &&
+        tail -f /dev/null
+      "
+    networks:
+      lan_interna:
+        ipv4_address: 172.20.0.50
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      - net.ipv4.ip_forward=1
+    tty: true
+    stdin_open: true
+
+networks:
+  lan_interna:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+          gateway: 172.20.0.254
+  lan_externa:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.254
+          
